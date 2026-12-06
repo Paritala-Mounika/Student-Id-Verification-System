@@ -1,0 +1,6 @@
+{
+  "name": "Student ID Verification System",
+  "description": "University portal for submitting student ID cards for manual administrative verification, tracking approval status, and maintaining persistent verification records.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

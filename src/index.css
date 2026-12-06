@@ -1,0 +1,62 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-vvitu-purple: #5146d8;
+  --color-vvitu-royalblue: #2563eb;
+  --color-vvitu-blue: #168aad;
+  --color-vvitu-emerald: #0f9d78;
+  --color-vvitu-orange: #e87936;
+  --color-vvitu-pink: #d94f91;
+  --color-vvitu-gold: #e0a526;
+  --color-vvitu-lavender: #6c63a8;
+  --color-vvitu-softlavender: #edebff;
+  --color-vvitu-softblue: #eaf1ff;
+  --color-vvitu-softpeach: #fff0e5;
+  --color-vvitu-softmint: #e3f5f3;
+  --color-vvitu-softpink: #fceaf3;
+  --color-vvitu-softcream: #fff6d9;
+  --color-vvitu-ink: #1e1b4b;
+  --color-vvitu-body: #312e59;
+  --color-vvitu-muted: #5a5680;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    background-color: #edebff;
+    color: #1e1b4b;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes subtleFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-up {
+  animation: subtleFadeUp 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up {
+    animation: none;
+  }
+}

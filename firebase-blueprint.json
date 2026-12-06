@@ -1,0 +1,481 @@
+{
+  "entities": {
+    "StudentRecord": {
+      "title": "StudentRecord",
+      "description": "Official university student registry record used by Admins for manual comparison against submitted ID details.",
+      "type": "object",
+      "properties": {
+        "rollNumber": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 20,
+          "pattern": "^[A-Z0-9-]+$",
+          "description": "Unique university roll number (uppercase alphanumeric and hyphens)."
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Official enrolled full name of the student."
+        },
+        "department": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Academic department name."
+        },
+        "academicYear": {
+          "type": "string",
+          "enum": ["1st Year", "2nd Year", "3rd Year", "4th Year", "Postgraduate"],
+          "description": "Current enrolled academic year."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 120,
+          "description": "Official student email address."
+        },
+        "enrollmentStatus": {
+          "type": "string",
+          "enum": ["Active", "Graduated", "Suspended"],
+          "description": "Official enrollment status."
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 250,
+          "pattern": "^(|/api/uploads/student-photo/[a-zA-Z0-9-]+)$",
+          "description": "Optional protected server path to the official student reference photograph."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp."
+        }
+      },
+      "required": [
+        "rollNumber",
+        "fullName",
+        "department",
+        "academicYear",
+        "email",
+        "enrollmentStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized university registrar administrator account.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "description": "Firebase Auth UID of the administrator."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 120,
+          "description": "Administrator verified email address."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Administrator display name."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["registrar", "super_admin"],
+          "description": "Assigned administrative role."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when admin access was granted."
+        }
+      },
+      "required": ["uid", "email", "displayName", "role", "createdAt"]
+    },
+    "IdSubmission": {
+      "title": "IdSubmission",
+      "description": "Student ID card verification submission awaiting or having completed manual Admin review.",
+      "type": "object",
+      "properties": {
+        "studentUid": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "description": "Firebase Auth UID of the submitting student."
+        },
+        "studentEmail": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 120,
+          "description": "Verified email of the submitting student."
+        },
+        "rollNumber": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 20,
+          "pattern": "^[A-Z0-9-]+$",
+          "description": "Submitted student roll number."
+        },
+        "studentName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Submitted full name."
+        },
+        "department": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Submitted academic department."
+        },
+        "academicYear": {
+          "type": "string",
+          "enum": ["1st Year", "2nd Year", "3rd Year", "4th Year", "Postgraduate"],
+          "description": "Submitted academic year."
+        },
+        "idCardImageUrl": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 250,
+          "pattern": "^/api/uploads/id-card/[a-zA-Z0-9-]+$",
+          "description": "Protected server path to the uploaded student ID card image."
+        },
+        "idCardFileId": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9-]+$",
+          "description": "UUID of the uploaded student ID card file."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Pending", "Approved", "Rejected", "Details Mismatch"],
+          "description": "Current manual verification status."
+        },
+        "adminRemarks": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Manual verification remarks entered by an Admin."
+        },
+        "reviewedByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "UID of the Admin who reviewed the submission."
+        },
+        "reviewedByEmail": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Email of the Admin who reviewed the submission."
+        },
+        "reviewedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp of the most recent Admin review."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when the submission was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when the submission was last updated."
+        }
+      },
+      "required": [
+        "studentUid",
+        "studentEmail",
+        "rollNumber",
+        "studentName",
+        "department",
+        "academicYear",
+        "idCardImageUrl",
+        "idCardFileId",
+        "status",
+        "adminRemarks",
+        "reviewedByUid",
+        "reviewedByEmail",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VerificationRecord": {
+      "title": "VerificationRecord",
+      "description": "Immutable audit log entry capturing submission creation and manual Admin verification status updates.",
+      "type": "object",
+      "properties": {
+        "submissionId": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "description": "ID of the associated IdSubmission document."
+        },
+        "studentUid": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "description": "UID of the student owning the submission."
+        },
+        "rollNumber": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 20,
+          "pattern": "^[A-Z0-9-]+$",
+          "description": "Roll number associated with the submission."
+        },
+        "studentName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Student name associated with the submission."
+        },
+        "previousStatus": {
+          "type": "string",
+          "enum": ["None", "Pending", "Pending Admin Verification", "Approved", "Rejected", "Details Mismatch"],
+          "description": "Status prior to this verification action."
+        },
+        "newStatus": {
+          "type": "string",
+          "enum": ["Pending", "Pending Admin Verification", "Approved", "Rejected", "Details Mismatch"],
+          "description": "Status recorded by this action."
+        },
+        "remarks": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Remarks accompanying the verification action."
+        },
+        "actorUid": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "description": "Firebase Auth UID of the actor."
+        },
+        "actorEmail": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 120,
+          "description": "Verified email of the actor."
+        },
+        "actorRole": {
+          "type": "string",
+          "enum": ["student", "admin"],
+          "description": "Role of the actor performing the event."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable event timestamp."
+        }
+      },
+      "required": [
+        "submissionId",
+        "studentUid",
+        "rollNumber",
+        "studentName",
+        "previousStatus",
+        "newStatus",
+        "remarks",
+        "actorUid",
+        "actorEmail",
+        "actorRole",
+        "createdAt"
+      ]
+    },
+    "StudentAccount": {
+      "title": "StudentAccount",
+      "description": "Registered student user account record verifying student portal registration and verification status.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "description": "Firebase Auth UID of the registered student."
+        },
+        "rollNumber": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 20,
+          "pattern": "^[A-Z0-9-]+$",
+          "description": "Unique university Student ID / Roll Number bound to this student account."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 120,
+          "description": "Verified college or personal email address of the student."
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Student full name."
+        },
+        "department": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Academic department entered during student registration."
+        },
+        "academicYear": {
+          "type": "string",
+          "enum": ["1st Year", "2nd Year", "3rd Year", "4th Year", "Postgraduate"],
+          "description": "Academic year entered during student registration."
+        },
+        "batchPeriod": {
+          "type": "string",
+          "maxLength": 25,
+          "pattern": "^[0-9A-Za-z\\s\\-–—]+$",
+          "description": "Optional academic batch span displayed on the student ID card (e.g. 2025–29)."
+        },
+        "profilePhotoUrl": {
+          "type": "string",
+          "maxLength": 250,
+          "pattern": "^(|/api/uploads/profile-photo/[a-zA-Z0-9-]+)$",
+          "description": "Optional protected server path to the student portrait photograph displayed on their digital ID card."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["student"],
+          "description": "Fixed student role."
+        },
+        "authProvider": {
+          "type": "string",
+          "enum": ["google", "password"],
+          "description": "Authentication provider used for registration."
+        },
+        "enrollmentStatus": {
+          "type": "string",
+          "enum": ["Active", "Graduated", "Suspended"],
+          "description": "Account active enrollment status."
+        },
+        "verificationStatus": {
+          "type": "string",
+          "enum": ["Pending Admin Verification", "Approved", "Rejected", "Details Mismatch"],
+          "description": "Admin verification status of the student account."
+        },
+        "verificationRemarks": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Latest Admin remarks on the student verification status."
+        },
+        "verificationUpdatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp of the latest Admin verification decision."
+        },
+        "registeredAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when student account was registered."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp."
+        }
+      },
+      "required": ["uid", "email", "fullName", "role", "authProvider", "registeredAt", "updatedAt"]
+    },
+    "RegisteredRollNumber": {
+      "title": "RegisteredRollNumber",
+      "description": "Non-PII uniqueness lock preventing duplicate Student ID registrations across accounts.",
+      "type": "object",
+      "properties": {
+        "rollNumber": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 20,
+          "pattern": "^[A-Z0-9-]+$",
+          "description": "Unique Student ID / Roll Number."
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "description": "Firebase Auth UID owning this Student ID."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Claim timestamp."
+        }
+      },
+      "required": ["rollNumber", "uid", "createdAt"]
+    },
+    "CampusAuthSettings": {
+      "title": "CampusAuthSettings",
+      "description": "Campus-wide authentication policy settings including optional college email domain restriction.",
+      "type": "object",
+      "properties": {
+        "allowedCollegeDomain": {
+          "type": "string",
+          "maxLength": 100,
+          "pattern": "^[a-z0-9.-]*$",
+          "description": "Official college email domain (empty string when unconfigured)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp of last settings update."
+        }
+      },
+      "required": ["allowedCollegeDomain", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/students/{rollNumber}": {
+      "schema": { "$ref": "#/entities/StudentRecord" },
+      "description": "Official university student records for manual Admin cross-referencing."
+    },
+    "/studentAccounts/{uid}": {
+      "schema": { "$ref": "#/entities/StudentAccount" },
+      "description": "Registered student authentication accounts and roles."
+    },
+    "/registeredRollNumbers/{rollNumber}": {
+      "schema": { "$ref": "#/entities/RegisteredRollNumber" },
+      "description": "Non-PII uniqueness index mapping each registered Roll Number to a single student UID."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Registry of authorized university registrar Admin accounts."
+    },
+    "/idSubmissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/IdSubmission" },
+      "description": "Student ID verification requests and current manual review outcomes."
+    },
+    "/verificationRecords/{recordId}": {
+      "schema": { "$ref": "#/entities/VerificationRecord" },
+      "description": "Immutable audit trail of all verification status transitions and Admin remarks."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/CampusAuthSettings" },
+      "description": "Non-PII authentication domain configuration managed by Admins."
+    }
+  }
+}

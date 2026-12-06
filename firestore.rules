@@ -1,0 +1,478 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Global Helpers
+    // =========================================================================
+    function isValidId(id) {
+      return id is string && id.size() >= 3 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isGoogleSignIn() {
+      return isSignedIn() && request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+
+    function isVerifiedStudentSession() {
+      return isVerifiedUser() || isGoogleSignIn();
+    }
+
+    function isRootAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'paritalamounika6@gmail.com';
+    }
+
+    function isRegisteredAdmin() {
+      return isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function isAdmin() {
+      return isRootAdmin() || isRegisteredAdmin();
+    }
+
+    function isValidRollNumber(roll) {
+      return roll is string && roll.size() >= 3 && roll.size() <= 20 && roll.matches('^[A-Z0-9-]+$');
+    }
+
+    function isValidAcademicYear(year) {
+      return year in ['1st Year', '2nd Year', '3rd Year', '4th Year', 'Postgraduate'];
+    }
+
+    function isValidStatus(status) {
+      return status in ['Pending', 'Approved', 'Rejected', 'Details Mismatch'];
+    }
+
+    function isValidAccountVerificationStatus(status) {
+      return status in ['Pending Admin Verification', 'Approved', 'Rejected', 'Details Mismatch'];
+    }
+
+    function isValidVerificationRecordStatus(status) {
+      return status in ['Pending', 'Pending Admin Verification', 'Approved', 'Rejected', 'Details Mismatch'];
+    }
+
+    // =========================================================================
+    // Entity Validation Helpers (Blueprint Sync)
+    // =========================================================================
+    function isValidStudentRecord(data) {
+      return data.keys().hasAll([
+          'rollNumber', 'fullName', 'department', 'academicYear',
+          'email', 'enrollmentStatus', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'rollNumber', 'fullName', 'department', 'academicYear',
+          'email', 'enrollmentStatus', 'photoUrl', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidRollNumber(data.rollNumber) &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 100 &&
+        data.department is string && data.department.size() >= 2 && data.department.size() <= 100 &&
+        isValidAcademicYear(data.academicYear) &&
+        data.email is string && data.email.size() >= 5 && data.email.size() <= 120 &&
+        data.enrollmentStatus in ['Active', 'Graduated', 'Suspended'] &&
+        (!('photoUrl' in data) || (
+          data.photoUrl is string &&
+          data.photoUrl.size() <= 250 &&
+          (data.photoUrl == '' || data.photoUrl.matches('^/api/uploads/student-photo/[a-zA-Z0-9-]+$'))
+        )) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStudentAccount(data) {
+      return data.keys().hasAll([
+          'uid', 'email', 'fullName', 'role', 'authProvider', 'registeredAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'rollNumber', 'email', 'fullName', 'department', 'academicYear',
+          'batchPeriod', 'profilePhotoUrl', 'role', 'authProvider', 'enrollmentStatus',
+          'verificationStatus', 'verificationRemarks', 'verificationUpdatedAt',
+          'registeredAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.uid.size() >= 5 &&
+        (!('rollNumber' in data) || isValidRollNumber(data.rollNumber)) &&
+        data.email is string && data.email.size() >= 5 && data.email.size() <= 120 &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 100 &&
+        (!('department' in data) || (data.department is string && data.department.size() >= 2 && data.department.size() <= 100)) &&
+        (!('academicYear' in data) || isValidAcademicYear(data.academicYear)) &&
+        (!('batchPeriod' in data) || (
+          data.batchPeriod is string &&
+          data.batchPeriod.size() <= 25 &&
+          (data.batchPeriod == '' || data.batchPeriod.matches('^[0-9A-Za-z\\s\\-–—]+$'))
+        )) &&
+        (!('profilePhotoUrl' in data) || (
+          data.profilePhotoUrl is string &&
+          data.profilePhotoUrl.size() <= 250 &&
+          (data.profilePhotoUrl == '' || data.profilePhotoUrl.matches('^/api/uploads/profile-photo/[a-zA-Z0-9-]+$'))
+        )) &&
+        data.role == 'student' &&
+        data.authProvider in ['google', 'password'] &&
+        (!('enrollmentStatus' in data) || data.enrollmentStatus in ['Active', 'Graduated', 'Suspended']) &&
+        (!('verificationStatus' in data) || isValidAccountVerificationStatus(data.verificationStatus)) &&
+        (!('verificationRemarks' in data) || (data.verificationRemarks is string && data.verificationRemarks.size() <= 500)) &&
+        (!('verificationUpdatedAt' in data) || data.verificationUpdatedAt is timestamp) &&
+        data.registeredAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRegisteredRollNumber(data) {
+      return data.keys().hasAll(['rollNumber', 'uid', 'createdAt']) &&
+        data.keys().hasOnly(['rollNumber', 'uid', 'createdAt']) &&
+        isValidRollNumber(data.rollNumber) &&
+        isValidId(data.uid) &&
+        data.uid.size() >= 5 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'createdAt']) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 5 && data.email.size() <= 120 &&
+        data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 100 &&
+        data.role in ['registrar', 'super_admin'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidIdSubmission(data) {
+      return data.keys().hasAll([
+          'studentUid', 'studentEmail', 'rollNumber', 'studentName',
+          'department', 'academicYear', 'idCardImageUrl', 'idCardFileId',
+          'status', 'adminRemarks', 'reviewedByUid', 'reviewedByEmail',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'studentUid', 'studentEmail', 'rollNumber', 'studentName',
+          'department', 'academicYear', 'idCardImageUrl', 'idCardFileId',
+          'status', 'adminRemarks', 'reviewedByUid', 'reviewedByEmail',
+          'reviewedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.studentUid) &&
+        data.studentEmail is string && data.studentEmail.size() >= 5 && data.studentEmail.size() <= 120 &&
+        isValidRollNumber(data.rollNumber) &&
+        data.studentName is string && data.studentName.size() >= 2 && data.studentName.size() <= 100 &&
+        data.department is string && data.department.size() >= 2 && data.department.size() <= 100 &&
+        isValidAcademicYear(data.academicYear) &&
+        data.idCardImageUrl is string && data.idCardImageUrl.size() >= 10 && data.idCardImageUrl.size() <= 250 &&
+        data.idCardImageUrl.matches('^/api/uploads/id-card/[a-zA-Z0-9-]+$') &&
+        data.idCardFileId is string && data.idCardFileId.size() >= 10 && data.idCardFileId.size() <= 64 &&
+        data.idCardFileId.matches('^[a-zA-Z0-9-]+$') &&
+        isValidStatus(data.status) &&
+        data.adminRemarks is string && data.adminRemarks.size() <= 500 &&
+        data.reviewedByUid is string && data.reviewedByUid.size() <= 128 &&
+        data.reviewedByEmail is string && data.reviewedByEmail.size() <= 120 &&
+        (!('reviewedAt' in data) || data.reviewedAt is timestamp) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidVerificationRecord(data) {
+      return data.keys().hasAll([
+          'submissionId', 'studentUid', 'rollNumber', 'studentName',
+          'previousStatus', 'newStatus', 'remarks',
+          'actorUid', 'actorEmail', 'actorRole', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'submissionId', 'studentUid', 'rollNumber', 'studentName',
+          'previousStatus', 'newStatus', 'remarks',
+          'actorUid', 'actorEmail', 'actorRole', 'createdAt'
+        ]) &&
+        isValidId(data.submissionId) &&
+        isValidId(data.studentUid) &&
+        isValidRollNumber(data.rollNumber) &&
+        data.studentName is string && data.studentName.size() >= 2 && data.studentName.size() <= 100 &&
+        data.previousStatus in ['None', 'Pending', 'Pending Admin Verification', 'Approved', 'Rejected', 'Details Mismatch'] &&
+        isValidVerificationRecordStatus(data.newStatus) &&
+        data.remarks is string && data.remarks.size() <= 500 &&
+        isValidId(data.actorUid) &&
+        data.actorEmail is string && data.actorEmail.size() >= 5 && data.actorEmail.size() <= 120 &&
+        data.actorRole in ['student', 'admin'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidCampusAuthSettings(data) {
+      return data.keys().hasAll(['allowedCollegeDomain', 'updatedAt']) &&
+        data.keys().hasOnly(['allowedCollegeDomain', 'updatedAt']) &&
+        data.allowedCollegeDomain is string &&
+        data.allowedCollegeDomain.size() <= 100 &&
+        data.allowedCollegeDomain.matches('^[a-z0-9.-]*$') &&
+        data.updatedAt is timestamp;
+    }
+
+    // =========================================================================
+    // Collection Rules
+    // =========================================================================
+
+    // 1. Official University Student Registry (PII Isolated to Admins)
+    match /students/{rollNumber} {
+      allow get: if isValidRollNumber(rollNumber) && isAdmin();
+      allow list: if isRootAdmin();
+      allow create: if isValidRollNumber(rollNumber) &&
+        isValidStudentRecord(incoming()) &&
+        isAdmin() &&
+        incoming().rollNumber == rollNumber &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidRollNumber(rollNumber) &&
+        isValidStudentRecord(incoming()) &&
+        isAdmin() &&
+        incoming().rollNumber == existing().rollNumber &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'fullName', 'department', 'academicYear', 'email', 'enrollmentStatus', 'photoUrl', 'updatedAt'
+        ]);
+      allow delete: if isValidRollNumber(rollNumber) && isAdmin();
+    }
+
+    // 2. Registered Student Accounts (PII Isolated to Owner & Admins; No self-approval)
+    match /studentAccounts/{uid} {
+      allow get: if isValidId(uid) && ((isVerifiedStudentSession() && request.auth.uid == uid) || isAdmin());
+      allow list: if (isVerifiedStudentSession() && resource.data.uid == request.auth.uid) || isRootAdmin();
+      allow create: if isValidId(uid) &&
+        isVerifiedStudentSession() &&
+        isValidStudentAccount(incoming()) &&
+        request.auth.uid == uid &&
+        incoming().uid == request.auth.uid &&
+        incoming().email == request.auth.token.email &&
+        incoming().role == 'student' &&
+        (!('enrollmentStatus' in incoming()) || incoming().enrollmentStatus == 'Active') &&
+        (!('verificationStatus' in incoming()) || incoming().verificationStatus == 'Pending Admin Verification') &&
+        !('verificationRemarks' in incoming()) &&
+        !('verificationUpdatedAt' in incoming()) &&
+        incoming().registeredAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(uid) &&
+        isValidStudentAccount(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().role == existing().role &&
+        incoming().authProvider == existing().authProvider &&
+        incoming().registeredAt == existing().registeredAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            isVerifiedStudentSession() &&
+            request.auth.uid == uid &&
+            (!('rollNumber' in existing()) || incoming().rollNumber == existing().rollNumber) &&
+            (
+              (!('verificationStatus' in incoming()) && !('verificationStatus' in existing())) ||
+              ('verificationStatus' in existing() && 'verificationStatus' in incoming() && incoming().verificationStatus == existing().verificationStatus) ||
+              ('verificationStatus' in existing() && existing().verificationStatus in ['Rejected', 'Details Mismatch'] && 'verificationStatus' in incoming() && incoming().verificationStatus == 'Pending Admin Verification')
+            ) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'fullName', 'rollNumber', 'department', 'academicYear',
+              'batchPeriod', 'profilePhotoUrl', 'verificationStatus', 'updatedAt'
+            ])
+          ) ||
+          (
+            isAdmin() &&
+            (
+              !('verificationStatus' in incoming()) ||
+              !(incoming().verificationStatus in ['Rejected', 'Details Mismatch']) ||
+              ('verificationRemarks' in incoming() && incoming().verificationRemarks.size() >= 4)
+            ) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'fullName', 'rollNumber', 'department', 'academicYear',
+              'batchPeriod', 'profilePhotoUrl', 'enrollmentStatus',
+              'verificationStatus', 'verificationRemarks',
+              'verificationUpdatedAt', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if false;
+    }
+
+    // 2b. Non-PII Unique Roll Number Lock (prevents duplicate Student ID registrations)
+    match /registeredRollNumbers/{rollNumber} {
+      allow get: if isValidRollNumber(rollNumber) && isVerifiedStudentSession();
+      allow list: if false;
+      allow create: if isValidRollNumber(rollNumber) &&
+        isVerifiedStudentSession() &&
+        isValidRegisteredRollNumber(incoming()) &&
+        incoming().rollNumber == rollNumber &&
+        incoming().uid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // 3. Authorized University Registrar Admins
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && isVerifiedUser() && (request.auth.uid == adminUid || isAdmin());
+      allow list: if isRootAdmin();
+      allow create: if isValidId(adminUid) &&
+        isValidAdminUser(incoming()) &&
+        incoming().uid == adminUid &&
+        incoming().createdAt == request.time &&
+        (
+          isAdmin() ||
+          (isRootAdmin() && request.auth.uid == adminUid && incoming().email == request.auth.token.email)
+        );
+      allow update: if isValidId(adminUid) &&
+        isValidAdminUser(incoming()) &&
+        isRootAdmin() &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role']);
+      allow delete: if isValidId(adminUid) && isRootAdmin() && adminUid != request.auth.uid;
+    }
+
+    // 4. Student ID Verification Submissions (Action-Based Updates)
+    match /idSubmissions/{submissionId} {
+      allow get: if isValidId(submissionId) &&
+        ((isVerifiedStudentSession() && existing().studentUid == request.auth.uid) || isAdmin());
+      allow list: if (isVerifiedStudentSession() && resource.data.studentUid == request.auth.uid) ||
+        isRootAdmin();
+      allow create: if isValidId(submissionId) &&
+        isVerifiedStudentSession() &&
+        isValidIdSubmission(incoming()) &&
+        incoming().studentUid == request.auth.uid &&
+        incoming().studentEmail == request.auth.token.email &&
+        incoming().status == 'Pending' &&
+        incoming().adminRemarks == '' &&
+        incoming().reviewedByUid == '' &&
+        incoming().reviewedByEmail == '' &&
+        !('reviewedAt' in incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(submissionId) &&
+        isValidIdSubmission(incoming()) &&
+        (
+          // Action 1: Manual Admin verification decision
+          (
+            isAdmin() &&
+            incoming().studentUid == existing().studentUid &&
+            incoming().studentEmail == existing().studentEmail &&
+            incoming().rollNumber == existing().rollNumber &&
+            incoming().studentName == existing().studentName &&
+            incoming().department == existing().department &&
+            incoming().academicYear == existing().academicYear &&
+            incoming().idCardImageUrl == existing().idCardImageUrl &&
+            incoming().idCardFileId == existing().idCardFileId &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().updatedAt == request.time &&
+            incoming().reviewedAt == request.time &&
+            incoming().reviewedByUid == request.auth.uid &&
+            incoming().reviewedByEmail == request.auth.token.email &&
+            (
+              !(incoming().status in ['Rejected', 'Details Mismatch']) ||
+              incoming().adminRemarks.size() >= 4
+            ) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'adminRemarks', 'reviewedByUid', 'reviewedByEmail', 'reviewedAt', 'updatedAt'
+            ])
+          ) ||
+          // Action 2: Student correction resubmission (only when Rejected or Details Mismatch)
+          (
+            isVerifiedStudentSession() &&
+            existing().studentUid == request.auth.uid &&
+            existing().status in ['Details Mismatch', 'Rejected'] &&
+            incoming().studentUid == existing().studentUid &&
+            incoming().studentEmail == existing().studentEmail &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().status == 'Pending' &&
+            incoming().adminRemarks == '' &&
+            incoming().reviewedByUid == '' &&
+            incoming().reviewedByEmail == '' &&
+            incoming().updatedAt == request.time &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'rollNumber', 'studentName', 'department', 'academicYear',
+              'idCardImageUrl', 'idCardFileId', 'status', 'adminRemarks',
+              'reviewedByUid', 'reviewedByEmail', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if false;
+    }
+
+    // 5. Immutable Verification & Registration Audit Records
+    match /verificationRecords/{recordId} {
+      allow get: if isValidId(recordId) &&
+        ((isVerifiedStudentSession() && existing().studentUid == request.auth.uid) || isAdmin());
+      allow list: if (isVerifiedStudentSession() && resource.data.studentUid == request.auth.uid) ||
+        isRootAdmin();
+      allow create: if isValidId(recordId) &&
+        isVerifiedStudentSession() &&
+        isValidVerificationRecord(incoming()) &&
+        incoming().actorUid == request.auth.uid &&
+        incoming().actorEmail == request.auth.token.email &&
+        incoming().createdAt == request.time &&
+        (
+          !(incoming().newStatus in ['Rejected', 'Details Mismatch']) ||
+          incoming().remarks.size() >= 4
+        ) &&
+        (
+          (
+            existsAfter(/databases/$(database)/documents/idSubmissions/$(incoming().submissionId)) &&
+            (
+              (
+                incoming().actorRole == 'student' &&
+                incoming().studentUid == request.auth.uid &&
+                incoming().newStatus == 'Pending' &&
+                (
+                  incoming().previousStatus == 'None' ||
+                  (
+                    incoming().previousStatus in ['Details Mismatch', 'Rejected'] &&
+                    getAfter(/databases/$(database)/documents/idSubmissions/$(incoming().submissionId)).data.status == 'Pending'
+                  )
+                )
+              ) ||
+              (
+                incoming().actorRole == 'admin' &&
+                isAdmin()
+              )
+            )
+          ) ||
+          (
+            incoming().submissionId == ('ACCOUNT_' + incoming().studentUid) &&
+            existsAfter(/databases/$(database)/documents/studentAccounts/$(incoming().studentUid)) &&
+            (
+              (
+                incoming().actorRole == 'student' &&
+                incoming().studentUid == request.auth.uid &&
+                incoming().previousStatus == 'None' &&
+                incoming().newStatus == 'Pending Admin Verification'
+              ) ||
+              (
+                incoming().actorRole == 'admin' &&
+                isAdmin() &&
+                incoming().newStatus in ['Approved', 'Rejected', 'Details Mismatch', 'Pending Admin Verification']
+              )
+            )
+          )
+        );
+      allow update, delete: if false;
+    }
+
+    // 6. Campus Authentication Domain Settings (Non-PII)
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'campusAuth';
+      allow list: if false;
+      allow create, update: if isValidId(settingId) &&
+        settingId == 'campusAuth' &&
+        isAdmin() &&
+        isValidCampusAuthSettings(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+  }
+}
