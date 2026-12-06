@@ -1,0 +1,112 @@
+# API Documentation – VVITU Student ID Verification System
+
+## 1. Introduction
+
+This document describes the APIs and backend services used in the VVITU Student ID Verification System. The application uses Firebase services to support authentication, student information management and ID card storage.
+
+## 2. Technologies Used
+
+- Firebase Authentication
+- Firebase Firestore
+- Firebase Storage
+- React
+- TypeScript
+
+## 3. Authentication APIs
+
+Firebase Authentication provides user registration and login functionality.
+
+| Function | Description |
+|---|---|
+| `createUserWithEmailAndPassword()` | Registers a new user using email and password. |
+| `signInWithEmailAndPassword()` | Allows users to log in using email and password. |
+| `signInWithPopup()` | Supports Google Sign-In. |
+| `signOut()` | Logs out the current user. |
+| `onAuthStateChanged()` | Monitors authentication status changes. |
+| `sendEmailVerification()` | Sends an email verification link when required. |
+
+## 4. Firestore Database Operations
+
+Firebase Firestore is used to store and manage student and verification information.
+
+| Function | Description |
+|---|---|
+| `addDoc()` | Adds a new document to a collection. |
+| `getDoc()` | Retrieves a document using its reference. |
+| `getDocs()` | Retrieves documents from a collection. |
+| `updateDoc()` | Updates existing document information. |
+| `deleteDoc()` | Deletes a document when authorized and required. |
+| `setDoc()` | Creates or replaces a document. |
+| `query()` | Creates a database query. |
+| `where()` | Filters documents based on conditions. |
+
+## 5. Firebase Storage Operations
+
+Firebase Storage is used for storing student ID card images.
+
+| Function | Description |
+|---|---|
+| `ref()` | Creates a reference to a storage location. |
+| `uploadBytes()` | Uploads an image file. |
+| `getDownloadURL()` | Retrieves the file URL when access is permitted. |
+| `deleteObject()` | Deletes a stored file when authorized and required. |
+
+## 6. Main Application Modules
+
+### Student Module
+- Student registration and login.
+- Student profile management.
+- ID card image submission.
+- Verification request submission.
+- Verification status viewing.
+
+### Admin Module
+- Admin authentication.
+- Viewing student verification requests.
+- Reviewing submitted student information.
+- Updating verification decisions.
+- Adding remarks.
+
+## 7. Verification Status
+
+The system uses the following verification statuses:
+
+| Status | Description |
+|---|---|
+| Pending | Verification request is waiting for review. |
+| Approved | Student details have been approved by Admin. |
+| Rejected | Verification request has been rejected. |
+| Details Mismatch | Submitted details do not match the official records. |
+
+## 8. Security and Authorization
+
+- Firebase Authentication manages user authentication.
+- Students should only access their own records.
+- Only authorized Admins can access administrative functions.
+- Verification decisions must be performed by authorized Admins.
+- Firestore and Storage security rules protect student information and uploaded files.
+
+## 9. Error Handling
+
+The application should handle errors such as:
+
+- Invalid login credentials.
+- User already registered.
+- Network connection failure.
+- File upload failure.
+- Unauthorized access.
+- Missing student information.
+
+Appropriate error messages should be displayed to users.
+
+## 10. Conclusion
+
+The VVITU Student ID Verification System uses Firebase Authentication, Firestore and Storage services to support student login, information management, ID card submission and administrative verification.
+
+These services help provide an organized and secure student verification process.
+
+---
+
+**Project:** VVITU Student ID Verification System  
+**Project Type:** Software Engineering – Project-Based Learning (PBL)  
+**Institution:** Vasireddy Venkatadri International Technological University (VVITU)
